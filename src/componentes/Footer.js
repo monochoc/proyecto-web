@@ -6,7 +6,9 @@ export const Footer = () => {
       <div className="container">
         <p className="footer-titulo">Grupo 11</p>
         <p className="footer-integrantes">
-          Spencer Bahamondes - Nombre2 - Nombre3 - Nombre4 - Nombre5 - Nombre6
+
+           Danilo - Nombre2 - Nombre3 - Nombre4 - Nombre5 - Nombre6
+  
         </p>
       </div>
     </footer>
