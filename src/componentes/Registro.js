@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import confetti from 'canvas-confetti';
 
+const API_URL = "http://localhost:4000/api";
+
 export const Registro = () => {
     const [form, setForm] = useState({
         nombre: "",
@@ -22,6 +24,8 @@ export const Registro = () => {
     });
 
     const [otrosTexto, setOtrosTexto] = useState("");
+    const [cargando, setCargando] = useState(false);
+    const [mensajeError, setMensajeError] = useState("");
 
     const handleChange = (e) => {
         setForm({
@@ -65,65 +69,66 @@ export const Registro = () => {
         });
     };
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
+        setMensajeError("");
 
-        const emailNormalizado = form.email.trim().toLowerCase();
         const algunoSeleccionado = Object.values(temas).some((valor) => valor === true);
 
         if (!algunoSeleccionado) {
-            alert("Debes seleccionar al menos un tema de interes");
+            setMensajeError("Debes seleccionar al menos un tema de interes");
             return;
         }
 
         if (temas.otros && otrosTexto.trim() === "") {
-            alert("Debes especificar el tema en Otros");
+            setMensajeError("Debes especificar el tema en Otros");
             return;
         }
 
         if (form.clave !== form.repetirClave) {
-            alert("Las claves no coinciden");
+            setMensajeError("Las claves no coinciden");
             return;
         }
 
         if (form.clave.length !== 8) {
-            alert("La clave debe tener exactamente 8 caracteres");
+            setMensajeError("La clave debe tener exactamente 8 caracteres");
             return;
         }
 
-        const usuario = {
+        const payload = {
             nombre: form.nombre.trim(),
             apellido: form.apellido.trim(),
             nacionalidad: form.nacionalidad.trim(),
             dni: form.dni.trim(),
-            email: emailNormalizado,
+            email: form.email.trim().toLowerCase(),
             clave: form.clave,
-            temas: temas,
-            otros: otrosTexto.trim()
+            temas,
+            otrosDetalle: otrosTexto.trim()
         };
 
-        let usuarios = JSON.parse(localStorage.getItem("usuarios"));
+        try {
+            setCargando(true);
+            const respuesta = await fetch(`${API_URL}/auth/registro`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
 
-        if (Array.isArray(usuarios)) {
-            const existe = usuarios.some((u) => u.email === emailNormalizado);
+            const datos = await respuesta.json();
 
-            if (existe) {
-                alert("Este correo ya esta registrado");
+            if (!respuesta.ok) {
+                setMensajeError(datos.message || "Error al registrar");
                 return;
             }
-        }
 
-        if (Array.isArray(usuarios)) {
-            usuarios.push(usuario);
-        } else {
-            usuarios = [usuario];
+            lanzarConfeti();
+            alert("Registro exitoso. Ya puedes iniciar sesion.");
+            limpiarFormulario();
+        } catch (err) {
+            setMensajeError("No se pudo conectar con el servidor. Verifica que el backend este corriendo.");
+        } finally {
+            setCargando(false);
         }
-
-      localStorage.setItem("usuarios", JSON.stringify(usuarios));
-      lanzarConfeti();
-      alert("Formulario enviado correctamente");
-      limpiarFormulario();
-      
     };
 
     const limpiarFormulario = () => {
@@ -288,11 +293,16 @@ export const Registro = () => {
                         </div>
 
                         <div className="text-center mt-4">
-                            <button type="submit" className="btn btn-primary me-2">
-                                Enviar
+                            {mensajeError && (
+                                <div className="text-danger text-center mb-3">
+                                    {mensajeError}
+                                </div>
+                            )}
+                            <button type="submit" className="btn btn-primary me-2" disabled={cargando}>
+                                {cargando ? "Registrando..." : "Enviar"}
                             </button>
 
-                            <button type="button" className="btn btn-outline-secondary" onClick={limpiarFormulario}>
+                            <button type="button" className="btn btn-outline-secondary" onClick={limpiarFormulario} disabled={cargando}>
                                 Limpiar
                             </button>
                         </div>
