@@ -27,11 +27,37 @@ export const Registro = () => {
     const [cargando, setCargando] = useState(false);
     const [mensajeError, setMensajeError] = useState("");
 
+    const formatearRut = (valor) => {
+        const limpio = valor.replace(/[^0-9kK]/g, '').toUpperCase();
+        if (limpio.length <= 1) return limpio;
+        const cuerpo = limpio.slice(0, -1);
+        const dv = limpio.slice(-1);
+        return `${cuerpo}-${dv}`;
+    };
+
+    const validarRut = (rut) => {
+        const limpio = rut.replace(/[^0-9kK]/g, '').toUpperCase();
+        if (limpio.length < 2) return false;
+        const cuerpo = limpio.slice(0, -1);
+        const dv = limpio.slice(-1);
+        let suma = 0;
+        let multiplo = 2;
+        for (let i = cuerpo.length - 1; i >= 0; i--) {
+            suma += parseInt(cuerpo[i]) * multiplo;
+            multiplo = multiplo === 7 ? 2 : multiplo + 1;
+        }
+        const dvEsperado = 11 - (suma % 11);
+        const dvCalculado = dvEsperado === 11 ? '0' : dvEsperado === 10 ? 'K' : String(dvEsperado);
+        return dvCalculado === dv;
+    };
+
     const handleChange = (e) => {
-        setForm({
-            ...form,
-            [e.target.name]: e.target.value
-        });
+        const { name, value } = e.target;
+        if (name === 'dni') {
+            setForm({ ...form, dni: formatearRut(value) });
+            return;
+        }
+        setForm({ ...form, [name]: value });
     };
 
     const handleCheckbox = (e) => {
@@ -85,6 +111,17 @@ export const Registro = () => {
             return;
         }
 
+        if (!validarRut(form.dni)) {
+            setMensajeError("El RUT ingresado no es valido");
+            return;
+        }
+
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(form.email.trim())) {
+            setMensajeError("El formato del correo electronico no es valido");
+            return;
+        }
+
         if (form.clave !== form.repetirClave) {
             setMensajeError("Las claves no coinciden");
             return;
@@ -117,7 +154,8 @@ export const Registro = () => {
             const datos = await respuesta.json();
 
             if (!respuesta.ok) {
-                setMensajeError(datos.message || "Error al registrar");
+                const mensaje = datos.errors?.[0]?.msg || datos.message || "Error al registrar";
+                setMensajeError(mensaje);
                 return;
             }
 

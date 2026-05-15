@@ -1,63 +1,96 @@
 import React, { useEffect, useState } from 'react';
 
+const API_URL = "http://localhost:4000/api";
+
 export const Inscripcion = () => {
     const [usuarioActivo, setUsuarioActivo] = useState(null);
+    const [exposiciones, setExposiciones] = useState([]);
     const [seleccion, setSeleccion] = useState("");
+    const [inscripcionActual, setInscripcionActual] = useState(null);
     const [mensaje, setMensaje] = useState("");
-    const [inscripciones, setInscripciones] = useState({});
+    const [cargando, setCargando] = useState(false);
 
     useEffect(() => {
         const usuario = JSON.parse(localStorage.getItem("usuarioActivo"));
-        const guardadas = JSON.parse(localStorage.getItem("inscripciones")) || {};
-
         setUsuarioActivo(usuario);
-        setInscripciones(guardadas);
 
-        if (usuario?.email && guardadas[usuario.email]) {
-            setSeleccion(guardadas[usuario.email]);
-            setMensaje("Ya estas inscrito en una exposicion");
+        fetch(`${API_URL}/exposiciones`)
+            .then(r => r.json())
+            .then(datos => {
+                setExposiciones(datos.data?.exposiciones || []);
+            })
+            .catch(err => console.error("Error fetching exposiciones:", err));
+
+        if (usuario?._id) {
+            fetch(`${API_URL}/inscripciones/mia?usuarioId=${usuario._id}`)
+                .then(r => r.json())
+                .then(datos => {
+                    if (datos.data?.inscripcion) {
+                        setInscripcionActual(datos.data.inscripcion);
+                        setSeleccion(datos.data.inscripcion.exposicionId?._id || "");
+                        setMensaje("Ya estas inscrito en una exposicion");
+                    }
+                })
+                .catch(err => console.error("Error fetching inscripcion:", err));
         }
     }, []);
 
-    const handleChange = (e) => {
-        setSeleccion(e.target.id);
-    };
-
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
-
-        if (!usuarioActivo) {
-            alert("Debes iniciar sesion para inscribirte");
-            return;
-        }
+        setMensaje("");
 
         if (!seleccion) {
-            alert("Debes seleccionar una exposicion");
+            setMensaje("Debes seleccionar una exposicion");
             return;
         }
 
-        const actualizadas = {
-            ...inscripciones,
-            [usuarioActivo.email]: seleccion
-        };
+        setCargando(true);
+        try {
+            const respuesta = await fetch(`${API_URL}/inscripciones`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ usuarioId: usuarioActivo._id, exposicionId: seleccion })
+            });
+            const datos = await respuesta.json();
 
-        localStorage.setItem("inscripciones", JSON.stringify(actualizadas));
-        setInscripciones(actualizadas);
-        setMensaje("Inscripcion realizada correctamente");
+            if (!respuesta.ok) {
+                setMensaje(datos.message || "Error al inscribirse");
+                return;
+            }
+
+            setInscripcionActual(datos.data.inscripcion);
+            setMensaje("Inscripcion realizada correctamente");
+            setTimeout(() => window.location.reload(), 800);
+        } catch {
+            setMensaje("No se pudo conectar con el servidor");
+        } finally {
+            setCargando(false);
+        }
     };
 
-    const eliminarInscripcion = () => {
-        if (!usuarioActivo?.email) {
-            return;
+    const eliminarInscripcion = async () => {
+        setCargando(true);
+        try {
+            const respuesta = await fetch(`${API_URL}/inscripciones`, {
+                method: "DELETE",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ usuarioId: usuarioActivo._id })
+            });
+            const datos = await respuesta.json();
+
+            if (!respuesta.ok) {
+                setMensaje(datos.message || "Error al eliminar");
+                return;
+            }
+
+            setInscripcionActual(null);
+            setSeleccion("");
+            setMensaje("Inscripcion eliminada");
+        } catch {
+            setMensaje("No se pudo conectar con el servidor");
+        } finally {
+            setCargando(false);
         }
-
-        const actualizadas = { ...inscripciones };
-        delete actualizadas[usuarioActivo.email];
-
-        localStorage.setItem("inscripciones", JSON.stringify(actualizadas));
-        setInscripciones(actualizadas);
-        setSeleccion("");
-        setMensaje("Inscripcion eliminada");
     };
 
     if (!usuarioActivo) {
@@ -80,102 +113,58 @@ export const Inscripcion = () => {
 
                 <div className="form-container">
                     <form onSubmit={handleSubmit}>
-                        <div className="form-check">
-                            <input
-                                className="form-check-input"
-                                type="radio"
-                                name="expo"
-                                id="expo1"
-                                checked={seleccion === "expo1"}
-                                onChange={handleChange}
-                            />
-                            <label className="form-check-label" htmlFor="expo1">
-                                <strong>01-09-2026</strong> | 10:00 hrs <br />
-                                <strong>Tema:</strong> Introduccion a la Inteligencia Artificial <br />
-                                <strong>Expositor:</strong> Rodrigo Caballero <br />
-                                <strong>Plataforma:</strong> Zoom
-                            </label>
-                        </div>
+                        {exposiciones.map((expo) => (
+                            <div className="form-check" key={expo._id}>
+                                <input
+                                    className="form-check-input"
+                                    type="radio"
+                                    name="expo"
+                                    id={expo._id}
+                                    checked={seleccion === expo._id}
+                                    onChange={() => setSeleccion(expo._id)}
+                                />
+                                <label className="form-check-label" htmlFor={expo._id}>
+                                    <strong>{expo.fecha}</strong> | {expo.hora} hrs
+                                    {inscripcionActual?.exposicionId?._id === expo._id && (
+                                        <span className="badge bg-success ms-2">Inscrito</span>
+                                    )}
+                                    <br />
+                                    <strong>Tema:</strong> {expo.tema} <br />
+                                    <strong>Expositor:</strong> {expo.expositor} <br />
+                                    <strong>Plataforma:</strong> {expo.plataforma}
+                                </label>
+                            </div>
+                        ))}
 
-                        <div className="form-check">
-                            <input
-                                className="form-check-input"
-                                type="radio"
-                                name="expo"
-                                id="expo2"
-                                checked={seleccion === "expo2"}
-                                onChange={handleChange}
-                            />
-                            <label className="form-check-label" htmlFor="expo2">
-                                <strong>08-09-2026</strong> | 15:00 hrs <br />
-                                <strong>Tema:</strong> Introduccion a la Ciencia de Datos <br />
-                                <strong>Expositor:</strong> Mario Rojas <br />
-                                <strong>Plataforma:</strong> Microsoft Teams
-                            </label>
-                        </div>
-
-                        <div className="form-check">
-                            <input
-                                className="form-check-input"
-                                type="radio"
-                                name="expo"
-                                id="expo3"
-                                checked={seleccion === "expo3"}
-                                onChange={handleChange}
-                            />
-                            <label className="form-check-label" htmlFor="expo3">
-                                <strong>15-09-2026</strong> | 18:00 hrs <br />
-                                <strong>Tema:</strong> Google Colab con Python <br />
-                                <strong>Expositor:</strong> Gerardo Alvarez <br />
-                                <strong>Plataforma:</strong> Google Meet
-                            </label>
-                        </div>
-
-                        <div className="form-check mb-3">
-                            <input
-                                className="form-check-input"
-                                type="radio"
-                                name="expo"
-                                id="expo4"
-                                checked={seleccion === "expo4"}
-                                onChange={handleChange}
-                            />
-                            <label className="form-check-label" htmlFor="expo4">
-                                <strong>22-09-2026</strong> | 09:00 hrs <br />
-                                <strong>Tema:</strong> Posit Cloud con R <br />
-                                <strong>Expositor:</strong> Josefa Miranda <br />
-                                <strong>Plataforma:</strong> Zoom
-                            </label>
-                        </div>
-
-                        <div className="text-center mb-3">
+                        <div className="text-center mb-3 mt-3">
                             {mensaje && (
-                                <span
-                                    className={
-                                        mensaje.includes("eliminada")
-                                            ? "text-danger"
-                                            : mensaje.includes("Ya estas")
-                                                ? "text-info"
-                                                : "text-success"
-                                    }
-                                >
+                                <span className={
+                                    mensaje.includes("eliminada") ? "text-danger"
+                                    : mensaje.includes("Ya estas") ? "text-info"
+                                    : mensaje.includes("Error") || mensaje.includes("servidor") ? "text-danger"
+                                    : "text-success"
+                                }>
                                     {mensaje}
                                 </span>
                             )}
                         </div>
 
                         <div className="text-center">
-                            <button type="submit" className="btn btn-primary me-2">
-                                Inscribirse
-                            </button>
-
-                            <button
-                                type="button"
-                                className="btn btn-danger"
-                                onClick={eliminarInscripcion}
-                            >
-                                Eliminar inscripcion
-                            </button>
+                            {!inscripcionActual && (
+                                <button type="submit" className="btn btn-primary me-2" disabled={cargando}>
+                                    {cargando ? "Inscribiendo..." : "Inscribirse"}
+                                </button>
+                            )}
+                            {inscripcionActual && (
+                                <button
+                                    type="button"
+                                    className="btn btn-danger"
+                                    onClick={eliminarInscripcion}
+                                    disabled={cargando || seleccion !== inscripcionActual?.exposicionId?._id}
+                                >
+                                    {cargando ? "Eliminando..." : "Eliminar inscripcion"}
+                                </button>
+                            )}
                         </div>
                     </form>
                 </div>
@@ -183,3 +172,4 @@ export const Inscripcion = () => {
         </div>
     );
 };
+

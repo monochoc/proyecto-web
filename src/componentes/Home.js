@@ -1,6 +1,17 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+
+const API_URL = "http://localhost:4000/api";
 
 export const Home = () => {
+  const [exposiciones, setExposiciones] = useState([]);
+
+  useEffect(() => {
+    fetch(`${API_URL}/exposiciones`)
+      .then(r => r.json())
+      .then(datos => setExposiciones(datos.data?.exposiciones || []))
+      .catch(() => {});
+  }, []);
+
   return (
     <main className="main-home">
       <section className="hero-home">
@@ -38,34 +49,15 @@ export const Home = () => {
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td>01-09-2026</td>
-                <td>10:00</td>
-                <td>Introduccion a la Inteligencia Artificial</td>
-                <td>Rodrigo Caballero</td>
-                <td>Zoom</td>
-              </tr>
-              <tr>
-                <td>08-09-2026</td>
-                <td>15:00</td>
-                <td>Introduccion a la Ciencia de Datos</td>
-                <td>Mario Rojas</td>
-                <td>Microsoft Teams</td>
-              </tr>
-              <tr>
-                <td>15-09-2026</td>
-                <td>18:00</td>
-                <td>Google Colab con Python</td>
-                <td>Gerardo Alvarez</td>
-                <td>Google Meet</td>
-              </tr>
-              <tr>
-                <td>22-09-2026</td>
-                <td>09:00</td>
-                <td>Posit Cloud con R</td>
-                <td>Josefa Miranda</td>
-                <td>Zoom</td>
-              </tr>
+              {exposiciones.map((expo) => (
+                <tr key={expo._id}>
+                  <td>{expo.fecha}</td>
+                  <td>{expo.hora}</td>
+                  <td>{expo.tema}</td>
+                  <td>{expo.expositor}</td>
+                  <td>{expo.plataforma}</td>
+                </tr>
+              ))}
             </tbody>
             <caption className="caption-bottom">
               Para inscribirte debes registrarte e iniciar sesion primero.

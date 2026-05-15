@@ -1,34 +1,43 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+const API_URL = "http://localhost:4000/api";
+
 export const Login = () => {
     const navigate = useNavigate();
     const [email, setEmail] = useState("");
     const [clave, setClave] = useState("");
     const [mostrarClave, setMostrarClave] = useState(false);
-    const [error, setError] = useState(false);
+    const [error, setError] = useState("");
+    const [cargando, setCargando] = useState(false);
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
+        setError("");
+        setCargando(true);
 
-        const usuarios = JSON.parse(localStorage.getItem("usuarios")) || [];
+        try {
+            const respuesta = await fetch(`${API_URL}/auth/login`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email: email.trim(), clave: clave.trim() })
+            });
 
-        const usuarioEncontrado = usuarios.find(
-            (u) =>
-                u.email.trim().toLowerCase() === email.trim().toLowerCase() &&
-                u.clave === clave.trim()
-        );
+            const datos = await respuesta.json();
 
-        if (usuarioEncontrado) {
-            localStorage.setItem("usuarioActivo", JSON.stringify(usuarioEncontrado));
+            if (!respuesta.ok) {
+                setError(datos.message || "Email o clave incorrectos");
+                return;
+            }
+
+            localStorage.setItem("usuarioActivo", JSON.stringify(datos.data.usuario));
             window.dispatchEvent(new Event("usuario-cambio"));
-            setError(false);
-            alert("Ingreso exitoso");
             navigate("/inscripcion");
-            return;
+        } catch (err) {
+            setError("No se pudo conectar con el servidor.");
+        } finally {
+            setCargando(false);
         }
-
-        setError(true);
     };
 
     return (
@@ -82,13 +91,13 @@ export const Login = () => {
 
                         {error && (
                             <div className="text-danger text-center mb-3">
-                                Email o clave incorrectos
+                                {error}
                             </div>
                         )}
 
                         <div className="text-center">
-                            <button type="submit" className="btn btn-primary me-2">
-                                Ingresar
+                            <button type="submit" className="btn btn-primary me-2" disabled={cargando}>
+                                {cargando ? "Ingresando..." : "Ingresar"}
                             </button>
 
                             <button
